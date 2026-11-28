@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<title>LOA Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6B1A1A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LOA Admin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html, body { height: 100%; margin: 0; background: #6B1A1A; }
+  body { font-family: system-ui, "Noto Sans Devanagari", "Mukta", sans-serif; color: #FFF8E8; overflow: hidden; }
+  #app { position: fixed; inset: 0; border: 0; width: 100%; height: 100%; background: #FFFDF8; padding-top: env(safe-area-inset-top); box-sizing: border-box; }
+  #app:not([src]) { display: none; }
+  .msg { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: linear-gradient(160deg, #6B1A1A, #3F0E0E); }
+  .msg[hidden] { display: none; }
+  .msg img { width: 96px; height: 96px; border-radius: 24px; }
+  .msg h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .msg p { margin: 0; max-width: 32ch; line-height: 1.55; color: #E9CF9C; }
+  .msg code { background: #0004; padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+  .msg button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: #F1DCAA; color: #4E1212; font: inherit; font-weight: 700; cursor: pointer; }
+  .spin { width: 28px; height: 28px; border: 3px solid #F1DCAA55; border-top-color: #F1DCAA; border-radius: 50%; animation: s 0.9s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+<iframe id="app" title="LOA Admin" allow="clipboard-write"></iframe>
+
+<div class="msg" id="load">
+  <img src="icon-192.png" alt="">
+  <h1>LOA Admin</h1>
+  <div class="spin" aria-hidden="true"></div>
+  <p id="loadTxt">उघडत आहे…</p>
+</div>
+
+<div class="msg" id="err" hidden>
+  <img src="icon-192.png" alt="">
+  <h1 id="errH">पान उघडत नाही</h1>
+  <p id="errP"></p>
+  <button type="button" id="retry">पुन्हा प्रयत्न करा</button>
+</div>
+
+<script>
+(function () {
+  // ===== फक्त ही एक ओळ बदला: तुमचा Apps Script web app चा /exec पत्ता (https://script.google.com/macros/s/.../exec) =====
+  var APP_URL = 'PASTE_EXEC_URL_HERE';
+  // =============================================================================================================
+
+  var $ = function (id) { return document.getElementById(id); };
+  var OK = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+  var url = APP_URL;
+  try {
+    var u = new URLSearchParams(location.search).get('u');          // पर्याय: ?u=<exec पत्ता> एकदा उघडल्यास लक्षात राहतो
+    if (u && OK.test(u)) localStorage.setItem('loa-app-url', u);
+    if (!OK.test(url)) url = localStorage.getItem('loa-app-url') || '';
+  } catch (e) { /* storage नसेल तर फक्त APP_URL */ }
+
+  function show(el, on) { $(el).hidden = !on; }
+  function fail(h, p) { show('load', false); show('err', true); $('errH').textContent = h; $('errP').innerHTML = p; }
+
+  function start() {
+    show('err', false); show('load', true);
+    if (!OK.test(url)) {
+      fail('पत्ता ठरवलेला नाही', 'index.html मधील <code>APP_URL</code> या ओळीत तुमचा Apps Script /exec पत्ता लिहा.');
+      return;
+    }
+    if (!navigator.onLine) { fail('इंटरनेट नाही', 'इंटरनेट सुरू करा आणि पुन्हा प्रयत्न करा.'); return; }
+    var f = $('app'), done = false;
+    var t = setTimeout(function () { if (!done) $('loadTxt').textContent = 'थोडा वेळ लागतोय… (पहिल्यांदा उघडताना असे होते)'; }, 6000);
+    var t2 = setTimeout(function () { if (!done) fail('लोड होत नाही', 'इंटरनेट हळू असू शकते, किंवा Deploy मध्ये "Who has access: Anyone" ठेवलेले नाही.'); }, 30000);
+    f.onload = function () { done = true; clearTimeout(t); clearTimeout(t2); show('load', false); };
+    f.src = url + '?page=admin';
+  }
+
+  $('retry').onclick = function () { $('app').removeAttribute('src'); start(); };
+  window.addEventListener('online', function () { if (!$('err').hidden) start(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  start();
+})();
+</script>
+</body>
+</html>
